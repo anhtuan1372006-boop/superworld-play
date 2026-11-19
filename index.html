@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SuperWorld</title>
+    <meta name="description" content="SuperWorld: khám phá Việt Nam, chiến trường quần đảo bay và chiến dịch đặc nhiệm. Chơi ngay trên trình duyệt điện thoại hoặc máy tính.">
+    <meta name="theme-color" content="#0b0f17">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SuperWorld">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="TemplateData/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="TemplateData/icon-192.png">
+    <style>
+      :root { --gold: #ffd46b; --ink: #0b0f17; --text: #f4f1ea; --muted: rgba(244, 241, 234, 0.72); }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ink); color: var(--text);
+        font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent;
+        overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+      #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; background: var(--ink); outline: none; }
+
+      .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        text-align: center; z-index: 10; }
+      #loading { background: radial-gradient(ellipse at 50% 30%, #1d2a3a 0%, var(--ink) 70%); }
+      #loading h1 { margin: 0 0 4px; font-size: clamp(34px, 8vmin, 72px); letter-spacing: 0.08em; color: var(--gold);
+        text-shadow: 0 4px 0 #6b4a12, 0 10px 30px rgba(0, 0, 0, 0.6); font-weight: 900; }
+      #loading p { margin: 6px 0; color: var(--muted); font-size: clamp(13px, 2.6vmin, 18px); max-width: 640px; line-height: 1.45; }
+      .bar { width: min(520px, 80vw); height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin: 18px 0 8px; }
+      .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #f3a73b, var(--gold)); border-radius: 6px; transition: width 0.25s; }
+      #pct { font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 700; }
+      .blocks { display: flex; gap: 6px; margin-bottom: 18px; }
+      .blocks i { width: 16px; height: 16px; background: var(--gold); opacity: 0.25; animation: pulse 1.2s infinite ease-in-out; }
+      .blocks i:nth-child(2) { animation-delay: 0.15s; background: #e6623f; }
+      .blocks i:nth-child(3) { animation-delay: 0.3s; background: #4fb06d; }
+      .blocks i:nth-child(4) { animation-delay: 0.45s; background: #4d8fe0; }
+      @keyframes pulse { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6px); } }
+
+      #error { display: none; background: rgba(11, 15, 23, 0.96); }
+      #error h2 { color: #ff8a6b; margin: 0 0 10px; font-size: clamp(20px, 4vmin, 30px); }
+      #error p { color: var(--muted); max-width: 620px; line-height: 1.5; margin: 4px 0; }
+      #error code { color: var(--text); font-size: 12px; opacity: 0.6; word-break: break-word; }
+      button.big { margin-top: 18px; font: inherit; font-weight: 800; font-size: 18px; color: #1a1206; background: var(--gold); border: 0;
+        border-radius: 999px; padding: 12px 28px; cursor: pointer; }
+
+      /* điện thoại cầm dọc: nhắc xoay ngang */
+      #rotate { display: none; background: rgba(11, 15, 23, 0.97); z-index: 30; }
+      #rotate .phone { width: 46px; height: 80px; border: 4px solid var(--gold); border-radius: 10px; margin-bottom: 22px; animation: turn 2s infinite ease-in-out; }
+      @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+      #rotate h2 { margin: 0 0 8px; color: var(--gold); }
+      #rotate p { margin: 0; color: var(--muted); max-width: 320px; line-height: 1.5; }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+
+      /* nút toàn màn hình nhỏ ở góc, chỉ hiện trên máy hỗ trợ */
+      #fs { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 20;
+        display: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 20px; line-height: 38px; text-align: center; cursor: pointer; }
+      body.desktop #fs { display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+    <div id="loading" class="screen">
+      <div class="blocks"><i></i><i></i><i></i><i></i></div>
+      <h1>SUPERWORLD</h1>
+      <p>Khám phá Việt Nam · Chiến trường quần đảo bay · Đặc nhiệm bóng đêm</p>
+      <div class="bar"><div id="fill"></div></div>
+      <p><span id="pct">0%</span> · <span id="stage">Đang tải trò chơi…</span></p>
+      <p id="hint">Lần đầu có thể mất 1–3 phút tuỳ mạng; những lần sau sẽ nhanh hơn nhờ bộ nhớ đệm.</p>
+    </div>
+
+    <div id="error" class="screen">
+      <h2>Không chạy được trò chơi</h2>
+      <p id="error-text">Trình duyệt không đủ bộ nhớ hoặc không hỗ trợ WebGL 2.</p>
+      <p>Hãy thử: đóng bớt các tab khác, dùng Chrome (Android) hoặc Safari mới nhất (iPhone), rồi tải lại trang.</p>
+      <p><code id="error-detail"></code></p>
+      <button class="big" onclick="location.reload()">Tải lại</button>
+    </div>
+
+    <div id="rotate" class="screen">
+      <div class="phone"></div>
+      <h2>Xoay ngang điện thoại</h2>
+      <p>SuperWorld chơi ở màn hình ngang. Mẹo: thêm trang này vào màn hình chính để chơi toàn màn hình.</p>
+    </div>
+
+    <div id="fs" title="Toàn màn hình">⛶</div>
+
+    <script>
+      var canvas = document.getElementById("unity-canvas");
+      var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (!isMobile) document.body.classList.add("desktop");
+
+      function showError(msg, detail) {
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("error").style.display = "flex";
+        if (msg) document.getElementById("error-text").textContent = msg;
+        if (detail) document.getElementById("error-detail").textContent = String(detail).slice(0, 300);
+      }
+
+      function unityShowBanner(msg, type) {
+        if (type === "error") showError(null, msg);
+        else console.warn(msg);
+      }
+
+      // Toàn màn hình + khoá xoay ngang ở lần chạm đầu (Android Chrome; iPhone không cho, dùng "Thêm vào MH chính").
+      var triedFullscreen = false;
+      function goFullscreen() {
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+        try {
+          var p = req.call(el, { navigationUI: "hide" });
+          if (p && p.then) p.then(function () {
+            if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
+          }).catch(function () {});
+        } catch (e) {}
+      }
+      if (isMobile) {
+        document.addEventListener("touchend", function () {
+          if (triedFullscreen) return;
+          triedFullscreen = true;
+          goFullscreen();
+        }, { passive: true });
+      }
+      document.getElementById("fs").onclick = goFullscreen;
+      document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/e7b701d60058c673b33c3a71546b0f7f.loader.js";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/46abbd1d774e0c88990fa75acf234b3c.data.unityweb",
+        frameworkUrl: buildUrl + "/1822cb9a75ac4f6186eda713614f1362.framework.js.unityweb",
+        codeUrl: buildUrl + "/52b284fb3ba4a46bb6e58b30b0d68d2b.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "SuperWorld",
+        productVersion: "1.0.0",
+        showBanner: unityShowBanner,
+      };
+
+      if (isMobile) {
+        // Điện thoại: vẽ ở khoảng 720 điểm ảnh chiều cao thay vì độ phân giải gốc (gấp 2–3 lần) để đủ khung hình.
+        // Tự đặt kích thước canvas (không dùng config.devicePixelRatio: cách đó làm HUD lệch ở các map có hậu kỳ).
+        config.matchWebGLToCanvasSize = false;
+        var fitCanvas = function () {
+          var k = Math.min(window.devicePixelRatio || 1, Math.max(1, 720 / Math.min(window.innerWidth, window.innerHeight)));
+          var w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        };
+        fitCanvas();
+        window.addEventListener("resize", fitCanvas);
+        window.addEventListener("orientationchange", function () { setTimeout(fitCanvas, 300); });
+      }
+
+      var stage = document.getElementById("stage");
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onerror = function () { showError("Không tải được tệp trò chơi. Kiểm tra mạng rồi tải lại trang."); };
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          var p = Math.round(progress * 100);
+          document.getElementById("fill").style.width = p + "%";
+          document.getElementById("pct").textContent = p + "%";
+          stage.textContent = progress < 0.9 ? "Đang tải trò chơi…" : "Đang khởi động…";
+        }).then(function (unityInstance) {
+          document.getElementById("loading").style.display = "none";
+          window.unityInstance = unityInstance;
+        }).catch(function (message) {
+          var m = String(message);
+          var mem = /memory|Out of memory|OOM|allocation/i.test(m);
+          showError(mem ? "Thiết bị không đủ bộ nhớ để chạy trò chơi trên trình duyệt." : null, m);
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
